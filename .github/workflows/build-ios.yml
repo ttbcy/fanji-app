@@ -6,6 +6,15 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Select latest Xcode
+        run: |
+          ls /Applications/Xcode*.app
+          LATEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -n 1)
+          if [ -n "$LATEST" ]; then
+            echo "Using $LATEST"
+            sudo xcode-select -s "$LATEST"
+          fi
+          xcodebuild -version
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -13,18 +22,32 @@ jobs:
         run: npm install
       - name: Add iOS project
         run: npx cap add ios
+      - name: Replace launch screen (full-screen adaptive)
+        run: |
+          cp ios-launch-screen/LaunchScreen.storyboard ios/App/App/Base.lproj/LaunchScreen.storyboard
+          echo "Launch screen constraints in file:"
+          grep -c "constraint" ios/App/App/Base.lproj/LaunchScreen.storyboard
       - name: Permission texts
         run: |
           P=ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 拍摄美食照片" $P
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 选择美食照片" $P
           /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string 记录你吃饭的位置" $P
+      - name: Verify fullscreen config
+        run: |
+          P=ios/App/App/Info.plist
+          echo "Launch storyboard: $(/usr/libexec/PlistBuddy -c 'Print :UILaunchStoryboardName' $P)"
+          if /usr/libexec/PlistBuddy -c "Print :UIRequiresFullScreen" $P 2>/dev/null; then
+            echo "ERROR: UIRequiresFullScreen present" && exit 1
+          else
+            echo "UIRequiresFullScreen: absent (good)"
+          fi
       - name: Sync web files
         run: npx cap sync ios
       - name: Build unsigned app
         run: |
           cd ios/App
-          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
       - name: Make ipa
         run: |
           mkdir Payload
