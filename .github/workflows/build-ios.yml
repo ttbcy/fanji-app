@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
       - name: Select latest Xcode
@@ -47,7 +47,13 @@ jobs:
       - name: Build unsigned app
         run: |
           cd ios/App
-          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build IPHONEOS_DEPLOYMENT_TARGET=15.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - name: Verify Duo SDK
+        run: |
+          P=ios/App/build/Build/Products/Release-iphoneos/App.app/Info.plist
+          echo "SDK: $(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' $P)"
+          echo "Xcode: $(/usr/libexec/PlistBuddy -c 'Print :DTXcode' $P)"
+          echo "Min iOS: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' $P)"
       - name: Make ipa
         run: |
           mkdir Payload
