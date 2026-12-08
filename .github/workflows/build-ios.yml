@@ -6,14 +6,9 @@ jobs:
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
-      - name: Select latest Xcode
+      - name: Select Xcode 27.1 (pinned - 27.2 build crashes on launch)
         run: |
-          ls /Applications/Xcode*.app
-          LATEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -n 1)
-          if [ -n "$LATEST" ]; then
-            echo "Using $LATEST"
-            sudo xcode-select -s "$LATEST"
-          fi
+          sudo xcode-select -s /Applications/Xcode_27.1.app
           xcodebuild -version
       - uses: actions/setup-node@v4
         with:
